@@ -54,6 +54,12 @@ jobs:
           cd worker/
           # ✅ 修复核心：使用环境变量写入，避免 Shell 解析特殊字符
           printf '%s\n' "$WRANGLER_TOML_CONTENT" > wrangler.toml
+          # fork-local: force-disable anonymous address creation and keep Agent info on,
+          # regardless of the BACKEND_TOML secret contents
+          sed -i 's|^DISABLE_ANONYMOUS_USER_CREATE_EMAIL.*|DISABLE_ANONYMOUS_USER_CREATE_EMAIL = true|' wrangler.toml
+          grep -q '^DISABLE_ANONYMOUS_USER_CREATE_EMAIL' wrangler.toml || sed -i '/^\[vars\]/a DISABLE_ANONYMOUS_USER_CREATE_EMAIL = true' wrangler.toml
+          sed -i 's|^ENABLE_AGENT_EMAIL_INFO.*|ENABLE_AGENT_EMAIL_INFO = "true"|' wrangler.toml
+          grep -q '^ENABLE_AGENT_EMAIL_INFO' wrangler.toml || sed -i '/^\[vars\]/a ENABLE_AGENT_EMAIL_INFO = "true"' wrangler.toml
           
           pnpm install --no-frozen-lockfile
 
