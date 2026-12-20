@@ -1526,6 +1526,46 @@ async function handleSub(request, url, env) {
   return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
+
+async function handleSubPy(url, env, ctx) {
+  const m = url.pathname.match(/^\/sub\/([A-Za-z0-9]+)\/py\/(.+)$/);
+  if (!m || !env.SUB_KEY || m[1] !== env.SUB_KEY) return errorResponse(403, 'forbidden', 'bad key');
+  const name = decodeURIComponent(m[2]);
+  const cacheKey = 'py:' + name;
+  if (env.PLAYLISTS) {
+    const cached = await env.PLAYLISTS.get(cacheKey);
+    if (cached) return new Response(cached, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  }
+  const resp = await fetch('https://api.github.com/repos/king-98k1/sub-private/contents/py.zip',
+    { headers: { Authorization: 'Bearer ' + env.GH_SUB_TOKEN, Accept: 'application/vnd.github.raw', 'User-Agent': 'aibox-relay' } });
+  if (!resp.ok) return errorResponse(502, 'sub_fetch_failed', 'github http ' + resp.status);
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  const dv = new DataView(buf.buffer);
+  let off = 0;
+  while (off + 30 <= buf.length && dv.getUint32(off, true) === 0x04034b50) {
+    const method = dv.getUint16(off + 8, true);
+    const compSize = dv.getUint32(off + 18, true);
+    const nameLen = dv.getUint16(off + 26, true);
+    const extraLen = dv.getUint16(off + 28, true);
+    const entryName = new TextDecoder().decode(buf.slice(off + 30, off + 30 + nameLen));
+    const dataStart = off + 30 + nameLen + extraLen;
+    if (entryName === name) {
+      const comp = buf.slice(dataStart, dataStart + compSize);
+      let text;
+      if (method === 0) {
+        text = new TextDecoder().decode(comp);
+      } else {
+        const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        text = await new Response(stream).text();
+      }
+      if (env.PLAYLISTS) ctx.waitUntil(env.PLAYLISTS.put(cacheKey, text));
+      return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+    off = dataStart + compSize;
+  }
+  return errorResponse(404, 'not_found', 'py not found');
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -1556,6 +1596,9 @@ export default {
           prefix_host: prefixCache ? new URL(prefixCache.prefix).host : null,
           time: new Date().toISOString(),
         });
+      }
+      if (/^\/sub\/[A-Za-z0-9]+\/py\//.test(url.pathname)) {
+        return await handleSubPy(url, env, ctx);
       }
       if (url.pathname.startsWith('/sub/')) {
         return await handleSub(request, url, env);
