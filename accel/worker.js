@@ -233,17 +233,6 @@ const LIGHTNING_SVG = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3
 
 export default {
     async fetch(request, env, ctx) {
-        const _u = new URL(request.url);
-        const _m = _u.pathname.match(/^\/s\/([A-Za-z0-9]{8})$/);
-        if (_m) {
-            const cache = caches.default;
-            const hit = await cache.match(request);
-            if (hit) return hit;
-            const resp = await env.RELAY.fetch('https://aibox-relay.huanfeng.workers.dev/s/' + _m[1]);
-            const out = new Response(resp.body, { status: resp.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
-            ctx.waitUntil(cache.put(request, out.clone()));
-            return out;
-        }
 const startTime = Date.now();
 
         const parseList = (v, d) => (v || d).split(/[\n,]/).map(s => s.trim()).filter(s => s.length > 0);
