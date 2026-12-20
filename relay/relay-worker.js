@@ -1504,12 +1504,16 @@ async function handleSegment(request, url) {
 }
 
 
-async function handleSub(request, url, env) {
+async function handleSub(request, url, env, ctx) {
   const m = url.pathname.match(/^\/sub\/([A-Za-z0-9]+)\/(.+)$/);
   if (!m || !env.SUB_KEY || m[1] !== env.SUB_KEY) {
     return errorResponse(403, 'forbidden', 'bad key');
   }
   const file = decodeURIComponent(m[2]);
+  const cache = caches.default;
+  const cacheReq = new Request(url.toString());
+  const hit = await cache.match(cacheReq);
+  if (hit) return hit;
   if (!/^[\w\-\u4e00-\u9fff.]+$/.test(file) || file.includes('..')) {
     return errorResponse(400, 'bad_file', 'bad file name');
   }
@@ -1523,7 +1527,9 @@ async function handleSub(request, url, env) {
     text = text.split('https://raw.githubusercontent.com/king-98k1/cloudflare_temp_email/main/sub/')
       .join(url.origin + '/sub/' + env.SUB_KEY + '/');
   }
-  return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  const out = new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+  ctx.waitUntil(cache.put(cacheReq, out.clone()));
+  return out;
 }
 
 
@@ -1536,10 +1542,17 @@ async function handleSubPy(url, env, ctx) {
     const cached = await env.PLAYLISTS.get(cacheKey);
     if (cached) return new Response(cached, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
-  const resp = await fetch('https://api.github.com/repos/king-98k1/sub-private/contents/py.zip',
-    { headers: { Authorization: 'Bearer ' + env.GH_SUB_TOKEN, Accept: 'application/vnd.github.raw', 'User-Agent': 'aibox-relay' } });
-  if (!resp.ok) return errorResponse(502, 'sub_fetch_failed', 'github http ' + resp.status);
-  const buf = new Uint8Array(await resp.arrayBuffer());
+  const zipCache = caches.default;
+  const zipReq = new Request('https://aibox-relay.internal/py.zip');
+  let zipResp = await zipCache.match(zipReq);
+  if (!zipResp) {
+    const resp = await fetch('https://api.github.com/repos/king-98k1/sub-private/contents/py.zip',
+      { headers: { Authorization: 'Bearer ' + env.GH_SUB_TOKEN, Accept: 'application/vnd.github.raw', 'User-Agent': 'aibox-relay' } });
+    if (!resp.ok) return errorResponse(502, 'sub_fetch_failed', 'github http ' + resp.status);
+    zipResp = new Response(resp.body, { headers: { 'Cache-Control': 'public, max-age=3600' } });
+    ctx.waitUntil(zipCache.put(zipReq, zipResp.clone()));
+  }
+  const buf = new Uint8Array(await zipResp.arrayBuffer());
   const dv = new DataView(buf.buffer);
   let off = 0;
   while (off + 30 <= buf.length && dv.getUint32(off, true) === 0x04034b50) {
@@ -1601,7 +1614,7 @@ export default {
         return await handleSubPy(url, env, ctx);
       }
       if (url.pathname.startsWith('/sub/')) {
-        return await handleSub(request, url, env);
+        return await handleSub(request, url, env, ctx);
       }
       if (url.pathname === '/resolve') {
         return await handleResolve(request, url, env, ctx);
