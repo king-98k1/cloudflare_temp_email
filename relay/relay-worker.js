@@ -1503,6 +1503,29 @@ async function handleSegment(request, url) {
   });
 }
 
+
+async function handleSub(request, url, env) {
+  const m = url.pathname.match(/^\/sub\/([A-Za-z0-9]+)\/(.+)$/);
+  if (!m || !env.SUB_KEY || m[1] !== env.SUB_KEY) {
+    return errorResponse(403, 'forbidden', 'bad key');
+  }
+  const file = decodeURIComponent(m[2]);
+  if (!/^[\w\-\u4e00-\u9fff.]+$/.test(file) || file.includes('..')) {
+    return errorResponse(400, 'bad_file', 'bad file name');
+  }
+  const resp = await fetch(
+    'https://api.github.com/repos/king-98k1/sub-private/contents/' + encodeURIComponent(file),
+    { headers: { Authorization: 'Bearer ' + env.GH_SUB_TOKEN, Accept: 'application/vnd.github.raw', 'User-Agent': 'aibox-relay' } }
+  );
+  if (!resp.ok) return errorResponse(502, 'sub_fetch_failed', 'github http ' + resp.status);
+  let text = await resp.text();
+  if (file.endsWith('.json')) {
+    text = text.split('https://raw.githubusercontent.com/king-98k1/cloudflare_temp_email/main/sub/')
+      .join(url.origin + '/sub/' + env.SUB_KEY + '/');
+  }
+  return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -1533,6 +1556,9 @@ export default {
           prefix_host: prefixCache ? new URL(prefixCache.prefix).host : null,
           time: new Date().toISOString(),
         });
+      }
+      if (url.pathname.startsWith('/sub/')) {
+        return await handleSub(request, url, env);
       }
       if (url.pathname === '/resolve') {
         return await handleResolve(request, url, env, ctx);
