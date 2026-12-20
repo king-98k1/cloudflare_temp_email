@@ -239,7 +239,7 @@ export default {
             const cache = caches.default;
             const hit = await cache.match(request);
             if (hit) return hit;
-            const resp = await fetch('https://aibox-relay.huanfeng.workers.dev/s/' + _m[1]);
+            const resp = await env.RELAY.fetch('https://aibox-relay.huanfeng.workers.dev/s/' + _m[1]);
             const out = new Response(resp.body, { status: resp.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
             ctx.waitUntil(cache.put(request, out.clone()));
             return out;
