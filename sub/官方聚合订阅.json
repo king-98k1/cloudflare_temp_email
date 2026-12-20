@@ -1,0 +1,14 @@
+{
+  "sites": [
+    {
+      "key": "guanfang",
+      "name": "官方聚合",
+      "type": 3,
+      "api": "https://raw.githubusercontent.com/king-98k1/cloudflare_temp_email/main/sub/官方聚合.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": "{\"relay\": \"https://aibox-relay.huanfeng.workers.dev\"}"
+    }
+  ]
+}
