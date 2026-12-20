@@ -1610,6 +1610,11 @@ export default {
           time: new Date().toISOString(),
         });
       }
+      const shortMatch = url.pathname.match(/^\/s\/([A-Za-z0-9]{8})$/);
+      if (shortMatch && env.SUB_KEY && env.SUB_KEY.startsWith(shortMatch[1])) {
+        const subUrl = new URL(url.origin + '/sub/' + env.SUB_KEY + '/' + encodeURIComponent('官方聚合订阅.json'));
+        return await handleSub(request, subUrl, env, ctx);
+      }
       if (/^\/sub\/[A-Za-z0-9]+\/py\//.test(url.pathname)) {
         return await handleSubPy(url, env, ctx);
       }
