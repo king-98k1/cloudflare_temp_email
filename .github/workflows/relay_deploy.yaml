@@ -18,6 +18,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_SUB_TOKEN: ${{ secrets.GH_SUB_TOKEN }}
+          SUB_KEY: ${{ secrets.SUB_KEY }}
         run: |
           wrangler kv namespace create PLAYLISTS || true
           KV_ID=$(wrangler kv namespace list | python3 -c "import sys,json; print(next(n['id'] for n in json.load(sys.stdin) if n['title'].endswith('PLAYLISTS')))")
@@ -25,3 +27,5 @@ jobs:
           sed -i "s|id = \".*\"|id = \"$KV_ID\"|" wrangler.toml
           cat wrangler.toml
           wrangler deploy
+          echo "$GH_SUB_TOKEN" | wrangler secret put GH_SUB_TOKEN
+          echo "$SUB_KEY" | wrangler secret put SUB_KEY
