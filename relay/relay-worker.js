@@ -1537,19 +1537,19 @@ async function handleSubPy(url, env, ctx) {
   const m = url.pathname.match(/^\/sub\/([A-Za-z0-9]+)\/py\/(.+)$/);
   if (!m || !env.SUB_KEY || m[1] !== env.SUB_KEY) return errorResponse(403, 'forbidden', 'bad key');
   const name = decodeURIComponent(m[2]);
-  const cacheKey = 'py:v2:' + name;
+  const cacheKey = 'py:v3:' + name;
   if (env.PLAYLISTS) {
     const cached = await env.PLAYLISTS.get(cacheKey);
     if (cached) return new Response(cached, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
   const zipCache = caches.default;
-  const zipReq = new Request('https://aibox-relay.internal/py.zip?v2');
+  const zipReq = new Request('https://aibox-relay.internal/py.zip?v3');
   let zipResp = await zipCache.match(zipReq);
   if (!zipResp) {
     const resp = await fetch('https://api.github.com/repos/king-98k1/sub-private/contents/py.zip',
       { headers: { Authorization: 'Bearer ' + env.GH_SUB_TOKEN, Accept: 'application/vnd.github.raw', 'User-Agent': 'aibox-relay' } });
     if (!resp.ok) return errorResponse(502, 'sub_fetch_failed', 'github http ' + resp.status);
-    zipResp = new Response(resp.body, { headers: { 'Cache-Control': 'public, max-age=3600' } });
+    zipResp = new Response(resp.body, { headers: { 'Cache-Control': 'public, max-age=60' } });
     ctx.waitUntil(zipCache.put(zipReq, zipResp.clone()));
   }
   const buf = new Uint8Array(await zipResp.arrayBuffer());
@@ -1571,7 +1571,7 @@ async function handleSubPy(url, env, ctx) {
         const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
         text = await new Response(stream).text();
       }
-      if (env.PLAYLISTS) ctx.waitUntil(env.PLAYLISTS.put(cacheKey, text, { expirationTtl: 3600 }));
+      if (env.PLAYLISTS) ctx.waitUntil(env.PLAYLISTS.put(cacheKey, text, { expirationTtl: 60 }));
       return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
     off = dataStart + compSize;
