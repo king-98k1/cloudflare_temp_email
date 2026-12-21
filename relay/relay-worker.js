@@ -1164,6 +1164,25 @@ async function resolveWsyzy(pageUrl, title, epIndex, epName) {
       } else {
         episode = numbered[0] || null;
       }
+      if (!episode && (wantedNumber === 1 || wantedNumber === null)) {
+        // 电影类条目集名是画质版本（HD/HDTC/高清/中字），无集号：
+        // 按画质挑一版，避开 TC 枪版。
+        const quality = (name) => {
+          let score = 0;
+          if (/HD|高清|1080|蓝光/i.test(name)) score += 3;
+          if (/TC|抢先|枪/i.test(name)) score -= 5;
+          if (/中字/.test(name)) score += 1;
+          return score;
+        };
+        const unnumbered = episodes.filter(
+          (ep) => parseEpisodeNumber(ep.name, null) === null
+        );
+        if (unnumbered.length) {
+          episode = unnumbered
+            .slice()
+            .sort((a, b) => quality(b.name) - quality(a.name))[0];
+        }
+      }
     }
     return {
       item: item,
