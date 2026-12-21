@@ -1537,13 +1537,13 @@ async function handleSubPy(url, env, ctx) {
   const m = url.pathname.match(/^\/sub\/([A-Za-z0-9]+)\/py\/(.+)$/);
   if (!m || !env.SUB_KEY || m[1] !== env.SUB_KEY) return errorResponse(403, 'forbidden', 'bad key');
   const name = decodeURIComponent(m[2]);
-  const cacheKey = 'py:' + name;
+  const cacheKey = 'py:v2:' + name;
   if (env.PLAYLISTS) {
     const cached = await env.PLAYLISTS.get(cacheKey);
     if (cached) return new Response(cached, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
   const zipCache = caches.default;
-  const zipReq = new Request('https://aibox-relay.internal/py.zip');
+  const zipReq = new Request('https://aibox-relay.internal/py.zip?v2');
   let zipResp = await zipCache.match(zipReq);
   if (!zipResp) {
     const resp = await fetch('https://api.github.com/repos/king-98k1/sub-private/contents/py.zip',
@@ -1571,7 +1571,7 @@ async function handleSubPy(url, env, ctx) {
         const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
         text = await new Response(stream).text();
       }
-      if (env.PLAYLISTS) ctx.waitUntil(env.PLAYLISTS.put(cacheKey, text));
+      if (env.PLAYLISTS) ctx.waitUntil(env.PLAYLISTS.put(cacheKey, text, { expirationTtl: 3600 }));
       return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
     off = dataStart + compSize;
