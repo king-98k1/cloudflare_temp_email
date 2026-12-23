@@ -13,3 +13,7 @@ compatibility_date = "2025-01-01"
 [[kv_namespaces]]
 binding = "PLAYLISTS"
 id = "在这里填你的 KV namespace id"
+
+routes = [
+  { pattern = "sub.huanfeng.kdns.fr", custom_domain = true }
+]
