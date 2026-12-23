@@ -1,6 +1,7 @@
 name = "aibox-relay"
 main = "relay-worker.js"
 compatibility_date = "2025-01-01"
+workers_dev = true
 routes = [
   { pattern = "sub.huanfeng.kdns.fr", custom_domain = true }
 ]
