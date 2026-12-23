@@ -1,19 +1,10 @@
-# 官方聚合中继 Worker 配置样例
-# 用法：把本文件与 relay-worker.js 放同一目录，改下面两处后执行 wrangler deploy
-# 1) name 可自定（决定 workers.dev 子域名前缀）
-# 2) kv_namespaces 的 id 换成你自己创建的 KV namespace id
-#    创建命令：wrangler kv namespace create PLAYLISTS
-#    （旧版 wrangler 为 wrangler kv:namespace create PLAYLISTS）
-# 绑定名必须是 PLAYLISTS，源码按 env.PLAYLISTS 读取，不可改名。
-
 name = "aibox-relay"
 main = "relay-worker.js"
 compatibility_date = "2025-01-01"
+routes = [
+  { pattern = "sub.huanfeng.kdns.fr", custom_domain = true }
+]
 
 [[kv_namespaces]]
 binding = "PLAYLISTS"
 id = "在这里填你的 KV namespace id"
-
-routes = [
-  { pattern = "sub.huanfeng.kdns.fr", custom_domain = true }
-]
