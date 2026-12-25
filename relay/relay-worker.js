@@ -1598,6 +1598,29 @@ async function handleSubPy(url, env, ctx) {
   return errorResponse(404, 'not_found', 'py not found');
 }
 
+// 妻社 API 代理：源站 Cloudflare 验证拦直连，Worker 同网转发试绕。
+async function handleQs(request, url) {
+  const target = url.searchParams.get('u');
+  if (!target) return errorResponse(400, 'bad_url', 'missing u');
+  let parsed;
+  try { parsed = new URL(target); } catch (e) { return errorResponse(400, 'bad_url', 'invalid u'); }
+  if (parsed.protocol !== 'https:' || !/(qishe|qsaz|qsh)/.test(parsed.host)) {
+    return errorResponse(403, 'host_not_allowed', 'only qishe api');
+  }
+  const headers = {};
+  for (const name of ['user-agent','sign','version','token','pushcid','devicebrand','platform','apptype','language','deviceid','versioncode','appinvite','content-type','accept']) {
+    const v = request.headers.get(name);
+    if (v) headers[name] = v;
+  }
+  const init = { method: request.method, headers: headers, signal: AbortSignal.timeout(30000) };
+  if (request.method === 'POST') init.body = await request.text();
+  let upstream;
+  try { upstream = await fetch(parsed.href, init); }
+  catch (err) { return errorResponse(502, 'qs_fetch_failed', String(err.message || err)); }
+  const body = await upstream.text();
+  return new Response(body, { status: upstream.status, headers: { 'Content-Type': upstream.headers.get('content-type') || 'application/json', 'Access-Control-Allow-Origin': '*' } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -1609,7 +1632,7 @@ export default {
         },
       });
     }
-    if (request.method !== 'GET') {
+    if (request.method !== 'GET' && !(request.method === 'POST' && url.pathname === '/qs')) {
       return errorResponse(405, 'method_not_allowed', 'only GET');
     }
     try {
@@ -1645,6 +1668,9 @@ export default {
       }
       if (url.pathname === '/episodes') {
         return await handleEpisodes(url);
+      }
+      if (url.pathname === '/qs') {
+        return await handleQs(request, url);
       }
       if (url.pathname === '/seg') {
         return await handleSegment(request, url);
