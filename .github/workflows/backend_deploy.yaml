@@ -38,15 +38,6 @@ jobs:
           if [ -n "$use_worker_assets" ]; then
             cd frontend/
             pnpm install --no-frozen-lockfile
-          # fork-local: ensure KV namespace for telegram bot
-          KV_ID=$(pnpm exec wrangler kv namespace list 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((x['id'] for x in d if x.get('title','').endswith('temp-email-kv') or x.get('title')=='temp-email-kv'),''))" 2>/dev/null || true)
-          if [ -z "$KV_ID" ]; then
-            KV_ID=$(pnpm exec wrangler kv namespace create temp-email-kv 2>/dev/null | grep -oE '[0-9a-f]{32}' | head -1)
-          fi
-          echo "KV namespace id: $KV_ID"
-          if [ -n "$KV_ID" ] && ! grep -q 'binding = "KV"' wrangler.toml; then
-            printf '\n[[kv_namespaces]]\nbinding = "KV"\nid = "%s"\n' "$KV_ID" >> wrangler.toml
-          fi
             if [ -n "$use_worker_assets_with_telegram" ]; then
               echo "Building with telegram pages"
               pnpm build:telegram:pages
@@ -76,6 +67,8 @@ jobs:
           tok=os.environ.get('TG_BOT_TOKEN','')
           if tok and 'TELEGRAM_BOT_TOKEN' not in t:
               t=t.replace('[vars]','[vars]\nTELEGRAM_BOT_TOKEN = "'+tok+'"',1)
+          if 'binding = "KV"' not in t:
+              t += '\n[[kv_namespaces]]\nbinding = "KV"\nid = "e6f9f22907d1472b84e952e7a70586b7"\n'
           open('wrangler.toml','w').write(t)
           PYEOF2
           
